@@ -3,6 +3,12 @@
 # ABOUTME: A concorrência no /checkout é o que esgota o pool de conexões do banco.
 
 APP=${APP:-http://loja:8080}
+
+# operador :-
+# Se CLIENTES já existe e não está vazia, o valor dela é mantido.
+# Se CLIENTES não existe ou está vazia, ela recebe 8.
+# Na prática, isso deixa você mudar o número de clientes sem 
+# editar o script. É só passar a variável ao executar
 CLIENTES=${CLIENTES:-8}
 
 sorteio() {

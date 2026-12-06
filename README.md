@@ -1,32 +1,39 @@
 # Resultados
 
+## Grupo
+
+ - Ítalo Lemos
+ - Arthur Antunes
+ - Jefferson Clebson
+ - Renato Lira
+
 ## Passo 1
 
-Tempo de resposta acima de 2 segundos para todas as chamadas a rota /checkout. Muito devagar.
+Inicialmente, executamos a rota /checkout algumas vezes e o tempo de resposta retornado para cada uma das chamada foi acima de 2 segundos. Muito devagar.
 
 ![tempo de resposta /checkout](./screenshots/0.png)
 
 ## Passo 2
 
-A rota que retorna erros é a checkout como pode ser visto na consulta abaixo:
+Através do Prometheus, vimos que uma das rotas retornava erro e que ela era a própria rota de checkout. A consulta abaixo mostra isso especificamente:
 
 ![/checkout retornando 500](./screenshots/2a.png)
 
-E a taxa de erro pode ser encontrada através dessa consulta:
+A taxa de erro dessa rota pode ser encontrada através dessa consulta:
 
 ![taxa de erro de /checkout](./screenshots/2b.png)
 
-O percentil de todas as rotas pode ser encontrado através da consulta abaixo. A taxa lenta é a da rota /checkout e as outras podem ser consideradas normais.
+O percentil de todas as rotas pode ser encontrado através da consulta abaixo. Através desses resultados, fica claro que a taxa lenta é a da rota de checkout. As outras podem ser consideradas normais.
 
 ![p95 das rotas](./screenshots/2c.png)
 
 ## Passo 3
 
-Os tipos de erros que aparecem são os seguintes:
+Através dessa consulta no Grafana, vimos que os tipos de erros que aparecem são os seguintes listados na tabela:
 
 ![tipos de erro](./screenshots/3a.png)
 
-E a que acontece com maior frequência é a "falha ao buscar recomendações", porém esse erro é da rota /produtos e o que afeta o cliente são os erros da rota /checkout. A própria rota /produtos mostra uma lista padrão caso ela não responda a tempo.
+E a que acontece com maior frequência é a "falha ao buscar recomendações", porém esse erro é da rota de produtos e o que afeta o cliente são os erros da rota de checkout. A própria rota /produtos mostra uma lista padrão caso ela não responda a tempo.
 
 Esses são alguns exemplos de logs da rota /checkout:
 
@@ -34,23 +41,23 @@ Esses são alguns exemplos de logs da rota /checkout:
 
 ## Passo 4
 
-A métrica `db_conexoes_em_uso` tem o valor igual a 2 sempre que é consultada e isso quer dizer que as conexões estão sempre ocupadas com clientes tentando fazer checkout. Logo, haverão sempre 6 clientes esperando na fila e apenas parte deles vai ser atendida sem que o timeout ocorra. Como pode ser visto nos screenshots abaixo, o valor da métrica `db_conexoes_em_uso` é sempre igual ao valor da variável `DB_POOL_SIZE`.
+A métrica `db_conexoes_em_uso` tem o valor igual a 2 sempre que é consultada e isso quer dizer que as conexões estão sempre ocupadas com clientes tentando fazer checkout. Logo, haverão sempre 6 clientes esperando na fila e apenas parte deles vai ser atendida sem que o timeout ocorra. Como pode ser visto nos screenshots abaixo, o valor da métrica `db_conexoes_em_uso` é sempre igual ao valor da variável `pool_size` mostrado nos logs do Grafana.
 
 ![screenshot do grafana](./screenshots/4a.png)
 
 ![screenshot do prometheus](./screenshots/4b.png)
 
-Aqui mostra em qual parte do `compose.yaml` o valor do pool do banco é configurado e também onde pode ser alterado.
+Agora que entendemos isso podemos abrir o `compose.yaml`, arquivo no qual o valor do pool do banco é configurado e também onde pode ser alterado.
 
 ![screenshot do compose.yaml](./screenshots/4c.png)
 
 ## Passo 5
 
-Levando em consideração a investigação, decidimos mudar o valor da variável `DB_POOL_SIZE` para 12. Esse valor garante que haverá uma folga considerável mesmo que o número máximo de usuários concorrentes seja antigido. Esse valor é uma palpite, um valor mais adequado poderia ser encontrado ao executar uma categoria de testes de performance chamada de teste de concorrência.
+Levando em consideração a investigação, decidimos mudar o valor da variável `DB_POOL_SIZE` do `componse.yaml` para 12. Esse valor garante que haverá uma folga considerável mesmo que o número máximo de usuários concorrentes seja antigido. Esse valor é uma palpite, um valor mais adequado poderia ser encontrado ao executar uma categoria de testes de performance chamada de teste de concorrência.
 
 ![atualização do db pool](./screenshots/5a.png)
 
-Essa mundança corrigiu o problema como mostra as consultas abaixo:
+Essa mundança corrigiu o problema como mostram as consultas abaixo:
 
 1. Taxa de erro foi a zero. Essa consulta mostra que nenhum erro foi retornado 5 minutos após a correção e o quanto a taxa da rota de checkout melhorou:
 
@@ -70,4 +77,4 @@ Essa mundança corrigiu o problema como mostra as consultas abaixo:
 
 ![log grafana apos correcao](./screenshots/5g.png)
 
-Os outros erros continuam aparecendo pois não tinham relação com o problema que foi corrigido. Além disso não afetam o usuário diretamente como fazia o da rota de checkout.
+Os outros erros continuam aparecendo pois não tem relação com o problema que foi corrigido. Além disso não afetam o usuário diretamente como fazia o da rota de checkout.
